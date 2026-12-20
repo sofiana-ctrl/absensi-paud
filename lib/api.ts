@@ -161,6 +161,13 @@ export async function ubahSiswa(id: string, input: InputAnak): Promise<Siswa> {
   return petakanSiswa(data as Baris);
 }
 
+export async function hapusSiswa(id: string): Promise<void> {
+  // Absensi dan rapor anak ikut terhapus (ON DELETE CASCADE di database).
+  const { data, error } = await supabase.from("siswa").delete().eq("id", id).select("id");
+  if (error) throw new Error(error.message);
+  if (!data || data.length === 0) throw new Error("Data tidak ditemukan atau Anda tidak berhak menghapusnya.");
+}
+
 export async function simpanRaporDb(params: {
   siswaId: string;
   semesterId: string;
@@ -193,6 +200,18 @@ export async function simpanRaporDb(params: {
   const { error: errorNilai } = await supabase.from("rapor_nilai").upsert(nilai, { onConflict: "rapor_id,indikator_id" });
   if (errorNilai) throw new Error(errorNilai.message);
   return { rapor, nilai };
+}
+
+export async function ubahNamaKelas(id: string, nama: string): Promise<void> {
+  const { error } = await supabase.from("kelas").update({ nama }).eq("id", id);
+  if (error) {
+    throw new Error(error.code === "23505" ? "Nama kelas sudah dipakai." : error.message);
+  }
+}
+
+export async function ubahNamaSiswa(id: string, nama: string): Promise<void> {
+  const { error } = await supabase.from("siswa").update({ nama_lengkap: nama }).eq("id", id);
+  if (error) throw new Error(error.message);
 }
 
 // ---- Kelola user: lewat Route Handler server (butuh service role key) ----

@@ -132,6 +132,12 @@ export const STATUS_LABEL: Record<StatusHadir, string> = {
   A: "Alpa",
 };
 
+export const BIDANG_RAPOR: Array<{ id: "agama_budi_pekerti" | "jati_diri" | "literasi"; judul: string; singkat: string; ikon: "users" | "activity" | "book"; garis: string }> = [
+  { id: "agama_budi_pekerti", judul: "Nilai Agama & Budi Pekerti", singkat: "Agama & Budi Pekerti", ikon: "users", garis: "#35c08e" },
+  { id: "jati_diri", judul: "Nilai Jati Diri", singkat: "Jati Diri", ikon: "activity", garis: "#ffa53b" },
+  { id: "literasi", judul: "Nilai Literasi", singkat: "Literasi", ikon: "book", garis: "#4f86f7" },
+];
+
 export function statusRapor(jumlahTerceapai: number): string {
   if (jumlahTerceapai <= 1) return "Belum Berkembang";
   if (jumlahTerceapai === 2) return "Mulai Berkembang";

@@ -9,10 +9,11 @@ type AdminContext = {
   hariIni: string;
   bukaFormGuru: (profile?: Database["profiles"][number]) => void;
   hapusGuru: (id: string) => void;
+  bukaUbahNama: (jenis: "kelas" | "siswa", id: string, nilai: string) => void;
 };
 
 export function AdminFeature({ context }: { context: AdminContext }) {
-  const { db, menu, hariIni, bukaFormGuru, hapusGuru } = context;
+  const { db, menu, hariIni, bukaFormGuru, hapusGuru, bukaUbahNama } = context;
     const daftarGuru = db.profiles.filter((p) => p.role === "guru");
     const hadirSemua = db.absensi.filter((a) => a.tanggal === hariIni && a.status === "H").length;
 
@@ -67,11 +68,11 @@ export function AdminFeature({ context }: { context: AdminContext }) {
             }
           />
           <div className={`${CARD_CLASS} overflow-x-auto`}>
-            <table className="w-full min-w-[640px] text-left text-xs">
+            <table className="w-full text-left text-xs sm:min-w-[480px]">
               <thead className="text-[#8a83a3]">
                 <tr className="border-b border-[#f1eef8]">
                   <th className="pb-3 font-semibold">Nama</th>
-                  <th className="pb-3 font-semibold">Username</th>
+                  <th className="hidden pb-3 font-semibold sm:table-cell">Username</th>
                   <th className="pb-3 font-semibold">Kelas</th>
                   <th className="pb-3" />
                 </tr>
@@ -81,8 +82,11 @@ export function AdminFeature({ context }: { context: AdminContext }) {
                   const kelas = db.kelas.find((k) => k.id === guru.kelas_id);
                   return (
                     <tr key={guru.id}>
-                      <td className="py-3 font-bold text-[#2b2440]">{guru.nama}</td>
-                      <td className="py-3 text-[#4b4466]">{guru.username}</td>
+                      <td className="py-3 font-bold text-[#2b2440]">
+                        {guru.nama}
+                        <div className="mt-0.5 text-[11px] font-normal text-[#8a83a3] sm:hidden">@{guru.username}</div>
+                      </td>
+                      <td className="hidden py-3 text-[#4b4466] sm:table-cell">{guru.username}</td>
                       <td className="py-3 text-[#4b4466]">{kelas?.nama ?? "-"}</td>
                       <td className="py-3">
                         <div className="flex justify-end gap-1.5">
@@ -118,9 +122,20 @@ export function AdminFeature({ context }: { context: AdminContext }) {
             const warna = index === 0 ? "#4f86f7" : "#ffa53b";
             return (
               <div key={kelas.id} className={`${CARD_CLASS} !p-4`} style={{ borderTop: `4px solid ${warna}` }}>
-                <h2 className="text-sm font-extrabold text-[#2b2440]">
-                  <span className="mr-1 inline-flex align-middle"><Icon name="tag" size={15} /></span>{kelas.nama}
-                </h2>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-sm font-extrabold text-[#2b2440]">
+                    <span className="mr-1 inline-flex align-middle"><Icon name="tag" size={15} /></span>{kelas.nama}
+                  </h2>
+                  <button
+                    type="button"
+                    aria-label={`Ubah nama ${kelas.nama}`}
+                    title="Ubah nama kelas"
+                    onClick={() => bukaUbahNama("kelas", kelas.id, kelas.nama)}
+                    className={`${BTN_WHITE} px-3 py-1.5 text-[11px]`}
+                  >
+                    <Icon name="edit" size={14} />
+                  </button>
+                </div>
                 <p className="mt-1 text-[11px] text-[#8a83a3]">
                   {index === 0 ? "Usia 4–5 tahun" : "Usia 5–6 tahun"} · Guru: {guru?.nama ?? "-"}
                 </p>
@@ -128,10 +143,19 @@ export function AdminFeature({ context }: { context: AdminContext }) {
                   {anakKelas.map((anak) => (
                     <div key={anak.id} className="flex items-center gap-2.5 py-2.5">
                       <Avatar jenisKelamin={anak.jenis_kelamin} />
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <div className="text-xs font-bold text-[#2b2440]">{anak.nama_lengkap}</div>
                         <div className="text-[10px] text-[#8a83a3]">{anak.nama_wali}</div>
                       </div>
+                      <button
+                        type="button"
+                        aria-label={`Ubah nama ${anak.nama_lengkap}`}
+                        title="Ubah nama anak"
+                        onClick={() => bukaUbahNama("siswa", anak.id, anak.nama_lengkap)}
+                        className={`${BTN_WHITE} px-3 py-1.5 text-[11px]`}
+                      >
+                        <Icon name="edit" size={14} />
+                      </button>
                     </div>
                   ))}
                 </div>

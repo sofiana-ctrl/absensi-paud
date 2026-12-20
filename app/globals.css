@@ -20,6 +20,15 @@ body {
   color: var(--foreground);
 }
 
+/* Layar kecil: huruf isian minimal 16px agar iOS tidak memperbesar halaman saat mengetik */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
 @media print {
   body * {
     visibility: hidden !important;
@@ -43,5 +52,27 @@ body {
   textarea {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
+  }
+}
+
+/* Ornamen mainan: melayang pelan; dimatikan bagi pengguna yang memilih mengurangi animasi */
+@keyframes ambang {
+  0%,
+  100% {
+    transform: translateY(0) rotate(var(--rot, 0deg));
+  }
+  50% {
+    transform: translateY(-10px) rotate(calc(var(--rot, 0deg) + 3deg));
+  }
+}
+
+.ornamen-ambang {
+  animation: ambang 7s ease-in-out infinite;
+  transform: rotate(var(--rot, 0deg));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ornamen-ambang {
+    animation: none;
   }
 }

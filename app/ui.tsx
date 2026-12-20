@@ -3,10 +3,12 @@
 import type { ReactNode } from "react";
 import type { JenisKelamin } from "@/lib/data";
 
-export type IconName = "home" | "check" | "chart" | "calendar" | "child" | "report" | "users" | "school" | "user" | "logout" | "plus" | "save" | "download" | "eye" | "edit" | "trash" | "clipboard" | "book" | "activity" | "phone" | "heart" | "print" | "tag";
+export type IconName = "menu" | "close" | "home" | "check" | "chart" | "calendar" | "child" | "report" | "users" | "school" | "user" | "logout" | "plus" | "save" | "download" | "eye" | "edit" | "trash" | "clipboard" | "book" | "activity" | "phone" | "heart" | "print" | "tag";
 
 export function Icon({ name, size = 18, stroke = 2 }: { name: IconName; size?: number; stroke?: number }) {
   const paths: Record<IconName, ReactNode> = {
+    menu: <><path d="M4 6h16M4 12h16M4 18h16" /></>,
+    close: <><path d="M6 6l12 12M18 6 6 18" /></>,
     home: <><path d="m3 10 9-7 9 7" /><path d="M5 9v11h14V9" /><path d="M9 20v-6h6v6" /></>,
     check: <><path d="m5 12 4 4L19 6" /><circle cx="12" cy="12" r="9" /></>,
     chart: <><path d="M4 19V5" /><path d="M4 19h17" /><path d="m8 16 3-4 3 2 5-7" /></>,
@@ -41,7 +43,7 @@ function IconText({ name, children }: { name: IconName; children: ReactNode }) {
 export { IconText };
 
 
-export type GuruMenu = "dashboard" | "absensi" | "rekap" | "riwayat" | "biodata" | "rapor";
+export type GuruMenu = "dashboard" | "absensi" | "rekap" | "riwayat" | "biodata" | "rapor" | "riwayat-rapor";
 export type AdminMenu = "dashboard" | "users" | "kelas";
 
 export const BTN_GREEN =
@@ -167,7 +169,7 @@ export function Modal({
       }}
     >
       <div
-        className="max-h-[90vh] w-full overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
+        className="max-h-[90dvh] w-full overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-6"
         style={{ maxWidth: lebar }}
         role="dialog"
         aria-modal="true"
@@ -201,6 +203,7 @@ const menuGuru: Array<{ id: GuruMenu; label: string; icon: IconName }> = [
   { id: "riwayat", label: "Riwayat Absensi", icon: "calendar" },
   { id: "biodata", label: "Biodata Anak", icon: "child" },
   { id: "rapor", label: "Rapor Semester", icon: "report" },
+  { id: "riwayat-rapor", label: "Riwayat Rapor", icon: "clipboard" },
 ];
 
 const menuAdmin: Array<{ id: AdminMenu; label: string; icon: IconName }> = [
@@ -216,7 +219,9 @@ export function Sidebar({
   aktif,
   onNavigasi,
   onKeluar,
+  laci = false,
 }: {
+  laci?: boolean;
   role: "guru" | "admin";
   nama: string;
   subJudul: string;
@@ -226,7 +231,13 @@ export function Sidebar({
 }) {
   const menu = role === "guru" ? menuGuru : menuAdmin;
   return (
-    <aside className="flex w-[170px] shrink-0 flex-col bg-gradient-to-b from-[#3b82f6] via-[#5d6ae8] to-[#7c4ddb] px-3 py-4 text-white">
+    <aside
+      className={`flex flex-col bg-gradient-to-b from-[#3b82f6] via-[#5d6ae8] to-[#7c4ddb] text-white ${
+        laci
+          ? "h-full w-[260px] max-w-[82vw] overflow-y-auto px-4 py-5 shadow-2xl"
+          : "relative z-10 hidden w-[170px] shrink-0 px-3 py-4 lg:sticky lg:top-0 lg:flex lg:h-screen lg:self-start"
+      }`}
+    >
       <Logo kecil />
       <nav className="mt-8 flex flex-col gap-1.5">
         {menu.map((item) => (
@@ -234,7 +245,9 @@ export function Sidebar({
             key={item.id}
             type="button"
             onClick={() => onNavigasi(item.id)}
-            className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-[12px] font-bold transition ${
+            className={`flex items-center gap-2 rounded-xl px-3 text-left font-bold transition ${
+              laci ? "py-3 text-sm" : "py-2.5 text-[12px]"
+            } ${
               aktif === item.id
                 ? "bg-white text-[#5b52c7] shadow-sm"
                 : "text-white/95 hover:bg-white/15"
@@ -284,7 +297,7 @@ export function JudulHalaman({
   return (
     <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight text-[#2b2440]">
+        <h1 className="flex items-center gap-2 text-xl font-extrabold sm:text-2xl tracking-tight text-[#2b2440]">
           {judul} <Icon name={ikon} size={22} />
         </h1>
         <p className="mt-1 text-xs text-[#8a83a3]">{subJudul}</p>

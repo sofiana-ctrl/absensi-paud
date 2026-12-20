@@ -19,11 +19,13 @@ import {
   type Siswa,
   type StatusHadir,
 } from "@/lib/data";
+import OrnamenMainan from "./ornamen-mainan";
 import { supabase } from "@/lib/supabase";
 import { emailDariUsername } from "@/lib/akun";
 import {
   buatGuru,
   hapusGuruDb,
+  hapusSiswa,
   muatDatabase,
   muatProfil,
   petakanAbsensi,
@@ -32,12 +34,14 @@ import {
   simpanRaporDb,
   tambahSiswa,
   ubahGuru,
+  ubahNamaKelas,
+  ubahNamaSiswa,
   ubahSiswa,
 } from "@/lib/api";
 import {
   Icon,
   IconText,
-  BTN_BLUE,
+  BTN_PINK,
   BTN_GREEN,
   BTN_WHITE,
   Field,
@@ -73,7 +77,7 @@ const formAnakKosong: FormAnak = {
 
 const formGuruKosong: FormGuru = { nama: "", username: "", sandi: "", kelas_id: "" };
 
-const GURU_MENUS = new Set(["dashboard", "absensi", "rekap", "riwayat", "biodata", "rapor"]);
+const GURU_MENUS = new Set(["dashboard", "absensi", "rekap", "riwayat", "biodata", "rapor", "riwayat-rapor"]);
 const ADMIN_MENUS = new Set(["dashboard", "users", "kelas"]);
 
 export default function AppShell() {
@@ -92,8 +96,31 @@ export default function AppShell() {
   const [formAnak, setFormAnak] = useState<FormAnak>(formAnakKosong);
   const [errorAnak, setErrorAnak] = useState("");
   const [menyimpan, setMenyimpan] = useState(false);
+  const [laciBuka, setLaciBuka] = useState(false);
+  const [hapusAnak, setHapusAnak] = useState<{ id: string; nama: string } | null>(null);
+  const [errorHapus, setErrorHapus] = useState("");
+
+  // Laci menu (layar kecil): tutup dengan tombol Esc dan cegah halaman di belakangnya ikut tergulir.
+  useEffect(() => {
+    if (!laciBuka) return;
+    const tutup = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setLaciBuka(false);
+    };
+    const overflowAwal = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", tutup);
+    return () => {
+      window.removeEventListener("keydown", tutup);
+      document.body.style.overflow = overflowAwal;
+    };
+  }, [laciBuka]);
 
   const [detailTanggal, setDetailTanggal] = useState("");
+  const [filterDari, setFilterDari] = useState("");
+  const [filterSampai, setFilterSampai] = useState("");
+  // filterDari/filterSampai = isian kalender; rentangDari/rentangSampai = filter yang sudah diterapkan (Enter / Tampilkan)
+  const [rentangDari, setRentangDari] = useState("");
+  const [rentangSampai, setRentangSampai] = useState("");
   const [raporSiswaId, setRaporSiswaId] = useState("");
   const [semesterId, setSemesterId] = useState("");
   const [centang, setCentang] = useState<Set<string>>(new Set());
@@ -104,6 +131,7 @@ export default function AppShell() {
   const [editGuruId, setEditGuruId] = useState<string | null>(null);
   const [formGuru, setFormGuru] = useState<FormGuru>(formGuruKosong);
   const [errorGuru, setErrorGuru] = useState("");
+  const [ubahNama, setUbahNama] = useState<{ jenis: "kelas" | "siswa"; id: string; nilai: string; error: string } | null>(null);
   const [sandiTerlihat, setSandiTerlihat] = useState<Set<string>>(new Set());
 
   useEffect(() => {
@@ -224,6 +252,7 @@ export default function AppShell() {
   }
 
   async function keluar() {
+    setLaciBuka(false);
     try {
       await supabase.auth.signOut({ scope: "local" });
     } catch (error) {
@@ -238,6 +267,7 @@ export default function AppShell() {
 
   function navigasi(item: string) {
     if (!session) return;
+    setLaciBuka(false);
     router.push(`/${session.role}/${item}`);
   }
 
@@ -370,7 +400,7 @@ export default function AppShell() {
     return { anak, h, i, s, a, persen: total === 0 ? 0 : Math.round((h / total) * 100) };
   });
 
-  const daftarTanggal = Array.from(
+  const semuaTanggal = Array.from(
     new Set(
       db.absensi
         .filter((a) => daftarAnak.some((s) => s.id === a.siswa_id))
@@ -378,7 +408,27 @@ export default function AppShell() {
     ),
   ).sort().reverse();
 
-  const detailAktif = detailTanggal || daftarTanggal[0] || "";
+  // Filter rentang tanggal untuk Riwayat Absensi (format ISO, jadi bisa dibandingkan sebagai teks).
+  const rentangTerbalik = Boolean(filterDari && filterSampai && filterDari > filterSampai);
+  const daftarTanggal = semuaTanggal.filter((tanggal) => (!rentangDari || tanggal >= rentangDari) && (!rentangSampai || tanggal <= rentangSampai));
+  const filterBelumDiterapkan = filterDari !== rentangDari || filterSampai !== rentangSampai;
+  const filterAktif = Boolean(rentangDari || rentangSampai);
+
+  function terapkanFilter() {
+    if (rentangTerbalik) return;
+    setRentangDari(filterDari);
+    setRentangSampai(filterSampai);
+  }
+
+  function resetFilter() {
+    setFilterDari("");
+    setFilterSampai("");
+    setRentangDari("");
+    setRentangSampai("");
+  }
+  const jumlahSemuaTanggal = semuaTanggal.length;
+
+  const detailAktif = daftarTanggal.includes(detailTanggal) ? detailTanggal : daftarTanggal[0] || "";
   const raporAnakId = raporSiswaId || daftarAnak[0]?.id || "";
   const semesterAktif = semesterId || db.semester[0]?.id || "";
 
@@ -492,6 +542,70 @@ export default function AppShell() {
     }
   }
 
+  function bukaUbahNama(jenis: "kelas" | "siswa", id: string, nilai: string) {
+    setUbahNama({ jenis, id, nilai, error: "" });
+  }
+
+  async function simpanNama() {
+    if (!ubahNama) return;
+    const nilai = ubahNama.nilai.trim();
+    if (!nilai) {
+      setUbahNama({ ...ubahNama, error: "Nama wajib diisi." });
+      return;
+    }
+    setMenyimpan(true);
+    try {
+      if (ubahNama.jenis === "kelas") {
+        await ubahNamaKelas(ubahNama.id, nilai);
+        mutasi((data) => ({ ...data, kelas: data.kelas.map((k) => (k.id === ubahNama.id ? { ...k, nama: nilai } : k)) }));
+      } else {
+        await ubahNamaSiswa(ubahNama.id, nilai);
+        mutasi((data) => ({ ...data, siswa: data.siswa.map((s) => (s.id === ubahNama.id ? { ...s, nama_lengkap: nilai } : s)) }));
+      }
+      setUbahNama(null);
+    } catch (error) {
+      setUbahNama((sebelum) => (sebelum ? { ...sebelum, error: `Gagal menyimpan: ${(error as Error).message}` } : sebelum));
+    } finally {
+      setMenyimpan(false);
+    }
+  }
+
+  function bukaHapusAnak(anak: { id: string; nama_lengkap: string }) {
+    setErrorHapus("");
+    setHapusAnak({ id: anak.id, nama: anak.nama_lengkap });
+  }
+
+  async function konfirmasiHapusAnak() {
+    if (!hapusAnak) return;
+    const id = hapusAnak.id;
+    setMenyimpan(true);
+    setErrorHapus("");
+    try {
+      await hapusSiswa(id);
+      const idRapor = new Set(db.rapor.filter((r) => r.siswa_id === id).map((r) => r.id));
+      mutasi((data) => ({
+        ...data,
+        siswa: data.siswa.filter((s) => s.id !== id),
+        absensi: data.absensi.filter((a) => a.siswa_id !== id),
+        rapor: data.rapor.filter((r) => r.siswa_id !== id),
+        rapor_nilai: data.rapor_nilai.filter((n) => !idRapor.has(n.rapor_id)),
+      }));
+      if (raporSiswaId === id) setRaporSiswaId("");
+      setHapusAnak(null);
+    } catch (error) {
+      setErrorHapus(`Gagal menghapus: ${(error as Error).message}`);
+    } finally {
+      setMenyimpan(false);
+    }
+  }
+
+  // Dari Riwayat Rapor: buka rapor anak dan semester tersebut di menu Rapor Semester.
+  function bukaRapor(siswaId: string, idSemester: string) {
+    setRaporSiswaId(siswaId);
+    setSemesterId(idSemester);
+    navigasi("rapor");
+  }
+
   async function hapusGuru(id: string) {
     if (!window.confirm("Hapus akun guru ini?")) return;
     try {
@@ -504,26 +618,17 @@ export default function AppShell() {
 
   function tombolEkspor(handler: () => void) {
     return (
-      <>
-        <button type="button" onClick={handler} className={`${BTN_WHITE} flex items-center gap-1.5`}>
-          <IconText name="download">CSV</IconText>
-        </button>
-        <button
-          type="button"
-          disabled
-          title="Ekspor Excel tersedia setelah integrasi Supabase"
-          className={`${BTN_BLUE} flex items-center gap-1.5 opacity-50`}
-        >
-          <IconText name="download">Excel</IconText>
-        </button>
-      </>
+      <button type="button" onClick={handler} className={`${BTN_WHITE} flex items-center gap-1.5`}>
+        <IconText name="download">CSV</IconText>
+      </button>
     );
   }
 
-  const featureContext = { db, menu, profil, kelasSekarang, daftarAnak, hariIni, statusAnak, tekanStatus, bukaFormAnak, pesanSimpan, setPesanSimpan, tombolEkspor, eksporRekap, eksporRiwayat, eksporBiodata, rekap, daftarTanggal, detailAktif, setDetailTanggal, tanggalAcuan, raporAnakId, setRaporSiswaId, semesterAktif, setSemesterId, indikator, centang, setCentang, catatan, setCatatan, pesanRapor, setPesanRapor, simpanRapor, raporSekarang, sandiTerlihat, setSandiTerlihat, bukaFormGuru, hapusGuru };
+  const featureContext = { db, menu, profil, kelasSekarang, daftarAnak, hariIni, statusAnak, tekanStatus, bukaFormAnak, pesanSimpan, setPesanSimpan, tombolEkspor, eksporRekap, eksporRiwayat, eksporBiodata, rekap, daftarTanggal, jumlahSemuaTanggal, filterDari, setFilterDari, filterSampai, setFilterSampai, rentangTerbalik, terapkanFilter, resetFilter, filterBelumDiterapkan, filterAktif, detailAktif, setDetailTanggal, tanggalAcuan, raporAnakId, setRaporSiswaId, semesterAktif, setSemesterId, indikator, centang, setCentang, catatan, setCatatan, pesanRapor, setPesanRapor, simpanRapor, raporSekarang, sandiTerlihat, setSandiTerlihat, bukaFormGuru, hapusGuru, bukaUbahNama, bukaHapusAnak, bukaRapor };
 
   return (
-    <div className="flex min-h-screen bg-[#f5f3ff]">
+    <div className="relative flex min-h-screen bg-[#f5f3ff]">
+      <OrnamenMainan />
       <Sidebar
         role={session.role}
         nama={profil.nama}
@@ -532,7 +637,43 @@ export default function AppShell() {
         onNavigasi={navigasi}
         onKeluar={keluar}
       />
-      <main className="min-w-0 flex-1 p-6">{session.role === "guru" ? <GuruFeature context={featureContext} /> : <AdminFeature context={featureContext} />}</main>
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex items-center gap-3 bg-gradient-to-r from-[#3b82f6] to-[#7c4ddb] px-4 py-2.5 text-white shadow-md lg:hidden">
+          <button
+            type="button"
+            aria-label="Buka menu"
+            onClick={() => setLaciBuka(true)}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 transition hover:bg-white/25"
+          >
+            <Icon name="menu" size={22} />
+          </button>
+          <div className="min-w-0 flex-1 leading-tight">
+            <div className="truncate text-sm font-extrabold">KB Harapan Bangsa</div>
+            <div className="truncate text-[11px] text-white/80">{profil.nama}</div>
+          </div>
+        </header>
+        <main className="min-w-0 flex-1 p-4 sm:p-6">{session.role === "guru" ? <GuruFeature context={featureContext} /> : <AdminFeature context={featureContext} />}</main>
+      </div>
+
+      {laciBuka ? (
+        <div className="fixed inset-0 z-40 flex lg:hidden">
+          <Sidebar
+            laci
+            role={session.role}
+            nama={profil.nama}
+            subJudul={session.role === "admin" ? "Administrator" : `Guru ${kelasSekarang?.nama ?? ""}`}
+            aktif={menu}
+            onNavigasi={navigasi}
+            onKeluar={keluar}
+          />
+          <button
+            type="button"
+            aria-label="Tutup menu"
+            onClick={() => setLaciBuka(false)}
+            className="flex-1 bg-[#1d1733]/55 backdrop-blur-[2px]"
+          />
+        </div>
+      ) : null}
 
       {modalAnak ? (
         <Modal
@@ -604,6 +745,48 @@ export default function AppShell() {
             <button type="button" onClick={simpanAnak} disabled={menyimpan} className={BTN_GREEN}>
               {editSiswaId ? "Simpan Perubahan" : "Simpan Anak"}
             </button>
+          </div>
+        </Modal>
+      ) : null}
+
+      {hapusAnak ? (
+        <Modal judul={<IconText name="trash">Hapus Anak</IconText>} onTutup={() => setHapusAnak(null)}>
+          <p className="text-sm leading-relaxed text-[#4b4466]">
+            Hapus <span className="font-extrabold text-[#2b2440]">{hapusAnak.nama}</span> dari daftar? Data berikut ikut terhapus permanen dan tidak bisa dikembalikan:
+          </p>
+          <ul className="mt-3 space-y-1 rounded-xl bg-[#fff1f5] px-4 py-3 text-xs text-[#a3335a]">
+            <li>Biodata anak</li>
+            <li>{db.absensi.filter((a) => a.siswa_id === hapusAnak.id).length} catatan absensi</li>
+            <li>{db.rapor.filter((r) => r.siswa_id === hapusAnak.id).length} rapor semester</li>
+          </ul>
+          {errorHapus ? <p className="mt-3 text-xs font-semibold text-[#d64b7b]">{errorHapus}</p> : null}
+          <div className="mt-5 flex justify-end gap-2">
+            <button type="button" onClick={() => setHapusAnak(null)} className={BTN_WHITE}>Batal</button>
+            <button type="button" onClick={konfirmasiHapusAnak} disabled={menyimpan} className={BTN_PINK}>{menyimpan ? "Menghapus…" : "Ya, hapus"}</button>
+          </div>
+        </Modal>
+      ) : null}
+
+      {ubahNama ? (
+        <Modal
+          judul={<IconText name="edit">{ubahNama.jenis === "kelas" ? "Ubah Nama Kelas" : "Ubah Nama Anak"}</IconText>}
+          onTutup={() => setUbahNama(null)}
+        >
+          <Field label={ubahNama.jenis === "kelas" ? "Nama kelas" : "Nama lengkap anak"}>
+            <input
+              className={INPUT_CLASS}
+              autoFocus
+              value={ubahNama.nilai}
+              onChange={(e) => setUbahNama({ ...ubahNama, nilai: e.target.value, error: "" })}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void simpanNama();
+              }}
+            />
+          </Field>
+          {ubahNama.error ? <p className="mt-1 text-xs font-semibold text-[#d64b7b]">{ubahNama.error}</p> : null}
+          <div className="mt-5 flex justify-end gap-2">
+            <button type="button" onClick={() => setUbahNama(null)} className={BTN_WHITE}>Batal</button>
+            <button type="button" onClick={simpanNama} disabled={menyimpan} className={BTN_GREEN}>{menyimpan ? "Menyimpan…" : "Simpan"}</button>
           </div>
         </Modal>
       ) : null}

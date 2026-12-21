@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import OrnamenMainan from "../ornamen-mainan";
-import { BTN_GREEN, Icon, IconText, INPUT_CLASS, LABEL_CLASS, Logo } from "../ui";
-
+import OrnamenMainan from "./ornamen-mainan";
+import { BTN_GREEN, Icon, IconText, INPUT_CLASS, LABEL_CLASS, Logo } from "./ui";
 export interface LoginProps {
   onLogin: (username: string, password: string, role: "guru" | "admin") => Promise<string | null>;
 }
